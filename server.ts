@@ -271,14 +271,20 @@ function sleepSync(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-/** Durable atomic write: tmp file + fsync + rename (with retries for Windows file locks). */
+/** Durable atomic write: tmp file + fsync + rename (with retries for Windows / bind-mount locks). */
 function writeFileDurable(target: string, content: string): void {
   ensureDir(path.dirname(target));
   const tmpFile = `${target}.tmp.${process.pid}.${Date.now()}`;
   const fd = fs.openSync(tmpFile, 'w');
   try {
     fs.writeSync(fd, content, null, 'utf8');
-    fs.fsyncSync(fd);
+    try {
+      fs.fsyncSync(fd);
+    } catch (syncErr) {
+      const code = (syncErr as NodeJS.ErrnoException)?.code;
+      // Some FUSE / SMB / network bind mounts do not implement fsync on files
+      if (code !== 'EINVAL' && code !== 'ENOTSUP' && code !== 'EROFS') throw syncErr;
+    }
   } finally {
     fs.closeSync(fd);
   }
@@ -300,6 +306,27 @@ function writeFileDurable(target: string, content: string): void {
       // ignore
     }
     throw lastErr;
+  }
+}
+
+/** Verifies bind-mounted host data directories exist and are writable at startup. */
+function verifyDataDirsWritable(): void {
+  const dirs = [DATA_DIR, ATTACHMENTS_DIR, BACKUP_DIR];
+  for (const dir of dirs) {
+    try {
+      ensureDir(dir);
+      const probe = path.resolve(dir, `.write-probe.${process.pid}.${Date.now()}`);
+      fs.writeFileSync(probe, 'ok', 'utf8');
+      fs.unlinkSync(probe);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException)?.code || 'UNKNOWN';
+      const uid = typeof process.getuid === 'function' ? process.getuid() : 'n/a';
+      const gid = typeof process.getgid === 'function' ? process.getgid() : 'n/a';
+      console.error(`\n[storage] 挂载的数据目录不可写: ${dir} (${code})`);
+      console.error(`[storage] 当前进程 UID=${uid} GID=${gid}。若使用宿主机目录挂载，请确保宿主机目录存在且对容器用户可写：`);
+      console.error(`[storage]   chown -R ${uid === 'n/a' ? '1000:1000' : `${uid}:${gid}`} <宿主机数据目录>\n`);
+      process.exit(1);
+    }
   }
 }
 
@@ -1632,6 +1659,8 @@ function createApiRouter() {
       achievementsCount: store.achievements.length,
       trashCount: (store.trash || []).length,
       attachmentsCount: store.achievements.reduce((sum, a) => sum + (a.attachments?.length || 0), 0),
+      backupsCount: listBackupFiles().length,
+      dataDir: DATA_DIR,
       authEnabled: Boolean(API_TOKEN),
     });
   });
@@ -2523,8 +2552,7 @@ function apiErrorHandler(err: unknown, _req: Request, res: Response, next: NextF
 }
 
 async function startServer() {
-  ensureDir(ATTACHMENTS_DIR);
-  ensureDir(BACKUP_DIR);
+  verifyDataDirsWritable();
   initStore();
   lastDailyBackupDay = '';
   maybeDailyBackup();
@@ -2565,8 +2593,9 @@ async function startServer() {
   }
   app.use(apiErrorHandler);
 
-  app.listen(PORT, HOST, () => {
+  const server = app.listen(PORT, HOST, () => {
     console.log(`Jinianlu server & Agent API listening on http://${HOST}:${PORT}`);
+    console.log(`Data directory (bind-mount ready): ${DATA_DIR}`);
     if (!API_TOKEN && HOST !== '127.0.0.1' && HOST !== 'localhost' && HOST !== '::1') {
       console.warn(
         '[security] JINIANLU_API_TOKEN is not set while listening on a non-loopback address. ' +
@@ -2574,6 +2603,27 @@ async function startServer() {
       );
     }
   });
+
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[process] received ${signal}, flushing pending writes before exit...`);
+    for (const client of sseClients) {
+      try {
+        client.end();
+      } catch {
+        // ignore
+      }
+    }
+    sseClients.clear();
+    server.close(() => {
+      void writeQueue.finally(() => process.exit(0));
+    });
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 process.on('unhandledRejection', (reason) => {
