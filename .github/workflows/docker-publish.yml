@@ -77,13 +77,3 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-      # - name: Sync README to Docker Hub
-      #   if: steps.dockerhub.outputs.enabled == 'true' && github.ref == 'refs/heads/main'
-      #   uses: peter-evans/dockerhub-description@v4
-      #   with:
-      #     username: ${{ secrets.DOCKERHUB_USERNAME }}
-      #     password: ${{ secrets.DOCKERHUB_TOKEN }}
-      #     repository: ${{ secrets.DOCKERHUB_USERNAME }}/jinianlu
-      #     short-description: "纪年录 (Jinianlu) · 自托管科研成果资产管理、证明材料归档与规范引用系统"
-      #     readme-filepath: ./README.md
