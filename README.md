@@ -61,6 +61,15 @@ docker run -d \
   jinianlu:latest
 ```
 
+### 方式三：群晖 NAS（Container Manager）直接拉取预构建镜像
+
+本仓库已配置 GitHub Actions（[docker-publish.yml](./.github/workflows/docker-publish.yml)），每次推送到 `main` 分支或打 `v*` 标签时，会自动构建 `linux/amd64` + `linux/arm64` 双架构镜像并推送至 **GHCR**（`ghcr.io/tsenghan/jinianlu:latest`）；若在 GitHub 仓库的 `Settings → Secrets and variables → Actions` 中配置了 `DOCKERHUB_USERNAME` 与 `DOCKERHUB_TOKEN`，也会同步推送到 **Docker Hub**（`<你的DockerHub用户名>/jinianlu:latest`）。
+
+群晖部署步骤：
+1. 在 File Station 中创建目录：`/volume1/docker/jinianlu/data`；
+2. 打开 **Container Manager → 项目 → 新增**，将 [docker-compose.synology.yml](./docker-compose.synology.yml) 的内容粘贴进去（若使用 Docker Hub 镜像，将 `image` 改为 `<你的DockerHub用户名>/jinianlu:latest`）；
+3. 启动项目后访问 `http://<群晖IP>:3000` 即可。
+
 > 容器内置启动脚本会自动初始化挂载目录及子目录（`attachments/`、`backups/`）并处理宿主机目录权限，同时在 `docker stop` 时等待写队列落盘后优雅退出。
 
 启动后浏览器访问：**`http://localhost:3000`**
