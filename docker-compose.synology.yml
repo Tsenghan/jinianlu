@@ -3,8 +3,7 @@
 
 services:
   jinianlu:
-    # 若已配置 GitHub Actions 同步推送到 Docker Hub，可改为：<你的DockerHub用户名>/jinianlu:latest
-    image: ${JINIANLU_IMAGE:-ghcr.io/tsenghan/jinianlu:latest}
+    image: tsenghan/jinianlu:latest
     container_name: jinianlu
     restart: unless-stopped
     ports:
