@@ -1,0 +1,6 @@
+{
+  "name": "纪年录 · 成果资产与年鉴系统",
+  "description": "温暖杂志编辑风格的多成员成果资产管理、年度统计与规范文本调用 Web 应用，支持多作者自动归属与面向自部署的零锁定数据迁移。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

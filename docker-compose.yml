@@ -1,0 +1,17 @@
+services:
+  jinianlu:
+    build: .
+    container_name: jinianlu
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DATA_DIR=/app/data
+      # 可选：首次启动直接初始化为空白档案室（不载入演示数据）
+      # - JINIANLU_INIT_EMPTY=1
+      # 可选：公网或云服务器部署时启用访问口令保护（同时保护 Web 界面与 /api/v1/* 接口）
+      # - JINIANLU_API_TOKEN=change-this-to-a-strong-secret
+    volumes:
+      - ./data:/app/data
