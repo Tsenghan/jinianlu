@@ -57,8 +57,8 @@ docker run -d \
 
 ### 方式二：群晖 NAS（DSM 7.2+ Container Manager）
 
-1. 在群晖 **File Station** 中新建文件夹：`/volume1/docker/jinianlu/data`；
-2. 打开 **Container Manager → 项目 → 新增**，使用以下配置（或直接复制 [docker-compose.synology.yml](https://github.com/Tsenghan/jinianlu/blob/main/docker-compose.synology.yml)）：
+1. 在群晖 **File Station** 中新建项目目录（例如 `/volume1/docker/jinianlu`）；
+2. 打开 **Container Manager → 项目 → 新增**，路径选择刚建好的项目目录，粘贴以下配置（或直接复制 [docker-compose.synology.yml](https://github.com/Tsenghan/jinianlu/blob/main/docker-compose.synology.yml)）：
 
 ```yaml
 services:
@@ -78,12 +78,10 @@ services:
       # 如通过 HTTPS 反向代理访问，请配置允许的 Origin
       # - JINIANLU_TRUSTED_ORIGINS=https://archive.example.com
     volumes:
-      - type: bind
-        source: /volume1/docker/jinianlu/data
-        target: /app/data
+      - ./data:/app/data
 ```
 
-3. 启动后访问 `http://<群晖IP>:3000` 即可。容器内置启动脚本会自动初始化挂载目录及子目录权限，停止容器时会等待写队列落盘后优雅退出。
+3. 启动后数据会自动生成在与 compose 同级的 `./data` 目录下，访问 `http://<群晖IP>:3000` 即可。容器内置启动脚本会自动初始化 `./data` 权限，停止容器时会等待写队列落盘后优雅退出。
 
 ### 方式三：源码克隆 + Docker Compose 构建
 
@@ -93,11 +91,7 @@ cd jinianlu
 docker compose up -d --build
 ```
 
-默认将当前目录下的 `./data` 挂载到容器内 `/app/data`。如需挂载到其他宿主机绝对路径：
-
-```bash
-JINIANLU_DATA_DIR=/srv/jinianlu/data docker compose up -d --build
-```
+数据直接保存在项目同级 `./data` 目录中。
 
 > **首次启动提示**：默认载入内置虚构演示数据（4 位示例成员、10 项示例成果）。体验完毕后，可在顶部 **「成员名录 → 档案室设置 → 清空全部数据」** 一键清空并开始录入真实团队档案；也可设置 `JINIANLU_INIT_EMPTY=1` 直接以空白库启动。
 
@@ -132,7 +126,6 @@ NODE_ENV=production npm run start
 | `PORT` | `3000` | Web 界面与 `/api/v1/*` 服务监听端口 |
 | `HOST` | 未设口令时 `127.0.0.1`，设口令或容器内 `0.0.0.0` | 服务监听地址 |
 | `DATA_DIR` | `./data`（容器内 `/app/data`） | 数据文件、附件原件与自动备份持久化目录 |
-| `JINIANLU_DATA_DIR` | `./data` | 仅用于 `docker-compose.yml`：指定宿主机挂载目录路径 |
 | `JINIANLU_INIT_EMPTY` | 未设置 | 设为 `1` 时，首次启动若无数据文件则直接创建空白档案室 |
 | `JINIANLU_API_TOKEN` | 未设置（内网免密） | **公网 / 云服务器部署强烈建议配置**。设置高强度口令后：<br>1. 浏览器访问自动弹出访问口令验证界面（基于 `HttpOnly` 随机签名会话，支持登出吊销与登录限流）；<br>2. 外部 AI Agent 与脚本调用 `/api/v1/*` 需携带请求头 `Authorization: Bearer <JINIANLU_API_TOKEN>`。 |
 | `JINIANLU_BACKUP_KEEP` | `30` | 自动备份快照保留份数 |

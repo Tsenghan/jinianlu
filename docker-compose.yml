@@ -4,7 +4,7 @@ services:
     container_name: jinianlu
     restart: unless-stopped
     ports:
-      - "${PORT:-3000}:3000"
+      - "3000:3000"
     environment:
       - NODE_ENV=production
       - PORT=3000
@@ -21,10 +21,4 @@ services:
       # 可选：生产环境禁用「载入演示数据」接口
       # - JINIANLU_DISABLE_DEMO_RESET=1
     volumes:
-      # 使用宿主机目录直接挂载（Bind Mount，非 Docker 命名卷），数据与附件均落在宿主机真实目录中
-      # 可在 .env 中设置 JINIANLU_DATA_DIR=/srv/jinianlu/data 指定任意宿主机目录
-      - type: bind
-        source: ${JINIANLU_DATA_DIR:-./data}
-        target: /app/data
-        bind:
-          create_host_path: true
+      - ./data:/app/data

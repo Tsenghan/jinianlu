@@ -1,5 +1,5 @@
 # 群晖 NAS（DSM 7.2+ Container Manager → 项目）专用部署配置
-# 使用前请在群晖 File Station 中先创建文件夹：/volume1/docker/jinianlu/data
+# 数据将直接保存在与本 compose 文件同级的 ./data 目录中
 
 services:
   jinianlu:
@@ -22,7 +22,4 @@ services:
       # 可选：自动备份保留份数（默认 30）
       # - JINIANLU_BACKUP_KEEP=30
     volumes:
-      # 宿主机真实目录直挂（Bind Mount），台账、附件与自动备份均落在群晖可见目录中
-      - type: bind
-        source: /volume1/docker/jinianlu/data
-        target: /app/data
+      - ./data:/app/data
